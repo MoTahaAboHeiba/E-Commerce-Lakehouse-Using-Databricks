@@ -23,6 +23,8 @@ The project demonstrates how a Lakehouse unifies data engineering and analytics 
 - [Tech Stack](#tech-stack)
 - [Naming Conventions](#naming-conventions)
 - [Project Structure](#project-structure)
+- [Analytics and Visualization](#analytics-and-visualization)
+- [Implemented Enhancements](#implemented-enhancements)
 - [Future Work](#future-work)
 
 ---
@@ -48,7 +50,7 @@ This project builds a Lakehouse on Databricks that processes that data through t
 - **Silver** — cleaning, conforming, and standardizing using PySpark
 - **Gold** — dimensional modeling using Spark SQL, producing a star schema ready for analytics
 
-All layers are stored as **Delta Tables**, which provides ACID transaction guarantees, schema enforcement, and time travel on every table in the Lakehouse. The full pipeline runs end-to-end through a scheduled **Databricks Job** with a three-task dependency graph.
+All layers are stored as **Delta Tables**, which provides ACID transaction guarantees, schema enforcement, and time travel on every table in the Lakehouse. The full pipeline runs end-to-end through a scheduled **Databricks Job** with a four-task dependency graph.
 
 ---
 
@@ -115,6 +117,8 @@ Reads all 6 CSV files from source and writes them directly into Delta Tables wit
 
 Reads from Bronze Delta Tables and applies data quality rules, cleaning, and standardization using PySpark. All columns are renamed to consistent, business-readable names. Each source system gets its own notebook with transformations specific to the quality issues in that source.
 
+Every Silver notebook adds the `dwh_load_date` audit column (`current_timestamp()`) and loads incrementally with a Delta `MERGE INTO` on the table's business key. The first run falls back to an initial `overwrite` when the target table does not exist yet.
+
 **Tables:**
 - `silver_layer.customer_info`
 - `silver_layer.product_info`
@@ -127,24 +131,31 @@ Reads from Bronze Delta Tables and applies data quality rules, cleaning, and sta
 
 ### Gold Layer
 
-Reads from Silver Delta Tables and builds dimensional models using Spark SQL. CRM and ERP sources are integrated at this layer — customer data from three separate Silver tables is joined and conformed into a single `Dim_Customer`. The output is a clean star schema optimized for analytical queries.
+Reads from Silver Delta Tables and builds dimensional models using Spark SQL. CRM and ERP sources are integrated at this layer — customer data from three separate Silver tables is joined and conformed into a single `Dim_customers`. The output is a clean star schema optimized for analytical queries. Gold models also carry `dwh_load_date` and are upserted with a Delta `MERGE INTO` on their business keys.
 
 **Tables:**
-- `gold_layer.Dim_Customer`
-- `gold_layer.Dim_Product`
-- `gold_layer.Fact_Sales`
+- `gold_layer.Dim_customers`
+- `gold_layer.Dim_products`
+- `gold_layer.gold_sales`
+
+**Reporting views** (built on the Gold star schema):
+- `gold_layer.vw_monthly_sales_trend`
+- `gold_layer.vw_revenue_by_country`
+- `gold_layer.vw_category_product_performance`
 
 ---
 
 ## Orchestration
 
-The pipeline is orchestrated using **Databricks Jobs** with a three-task dependency graph enforcing layer execution order:
+The pipeline is orchestrated using **Databricks Jobs** with a four-task dependency graph enforcing layer execution order:
 
 ```
-Bronze_Layer  ──►  Silver_Layer  ──►  Gold_Layer
+Bronze_Layer  ──►  Silver_Layer  ──►  Validation  ──►  Gold_Layer
 ```
 
 Each task runs on a **Serverless** cluster. Dependencies are enforced at the Job level — Bronze must succeed before Silver starts, Silver must succeed before Gold starts. A failure at any task stops the pipeline immediately.
+
+The `silver_to_gold_validation` task runs before the Gold notebooks. It checks that every Silver table has rows and that `customer_id`, `product_number` and `order_number` stay under their null-ratio thresholds; any breach raises an exception and stops the pipeline before bad data reaches the star schema. The Gold task also builds the reporting views.
 
 The orchestration notebooks include:
 - Timestamped logging per notebook execution
@@ -187,6 +198,7 @@ Diagrams were designed using draw.io.
 
 ### CRM — Customer Info
 - Removed records with null `customer_id`
+- Deduplicated records by `customer_id`, keeping the most complete row
 - Trimmed whitespace from all string columns
 - Decoded gender codes: `M` to `Male`, `F` to `Female`, anything else to `Unknown`
 - Decoded marital status codes: `S` to `Single`, `M` to `Married`, anything else to `Unknown`
@@ -226,7 +238,9 @@ Diagrams were designed using draw.io.
 | Catalog | Unity Catalog |
 | Bronze and Silver | PySpark |
 | Gold | Spark SQL |
-| Orchestration | Databricks Jobs (3-task DAG) |
+| Validation | PySpark (row-count and null-threshold gate) |
+| BI / Serving | Power BI, Databricks SQL |
+| Orchestration | Databricks Jobs (4-task DAG) |
 | Compute | Serverless Cluster |
 | Diagrams | draw.io |
 | Version Control | Git / GitHub |
@@ -266,10 +280,14 @@ E-Commerce-Databricks-Project/
             Gold_Dim_customers
             Gold_Dim_products
             Gold_Fact_Sales
+            Gold_Analytical_Views
         Orchestration/
             notebook_runner
             silver_orchestration
             gold_orchestration
+            silver_to_gold_validation
+    tests/
+        test_notebooks.py
     docs/
         Data_model.jpg
         Date_Lineage_Diagram.jpg
@@ -280,10 +298,39 @@ E-Commerce-Databricks-Project/
 
 ---
 
+## Analytics and Visualization
+
+The Gold tables and reporting views are stored in Unity Catalog and can be consumed directly by Databricks SQL or Power BI.
+
+### Databricks SQL
+1. Open **SQL Editor** in the workspace.
+2. Query the catalog directly, for example:
+   ```sql
+   SELECT * FROM `e-commerce-databricks-project`.gold_layer.vw_monthly_sales_trend;
+   ```
+3. Build dashboards on the Gold tables or views and schedule refreshes.
+
+### Power BI
+1. In Power BI Desktop choose **Get Data -> Azure Databricks**.
+2. Enter the workspace **Server Hostname** and the **HTTP Path** of a SQL warehouse (found under *SQL Warehouses -> Connection details*).
+3. Authenticate with a **Personal Access Token** (or Azure AD).
+4. Select the `e-commerce-databricks-project` catalog and load `gold_layer.Dim_customers`, `gold_layer.Dim_products`, `gold_layer.gold_sales` and the `vw_*` reporting views.
+5. Model the relationships on `customer_key` and `product_key`, then publish the report.
+
+---
+
+## Implemented Enhancements
+
+- **Incremental loading** — Bronze, Silver and Gold now use Delta `MERGE INTO` on each table's business key, with an initial-load fallback for empty targets.
+- **Auditability** — `dwh_load_date` is added to every Silver and Gold table.
+- **Validation gate** — `silver_to_gold_validation` checks row counts and null thresholds before Gold runs and fails the job on breach.
+- **Reporting views** — monthly sales trend, revenue by country and category/product performance views on the Gold star schema.
+- **Tests** — `tests/test_notebooks.py` validates notebook JSON, audit columns, MERGE logic and the validation checks.
+
+---
+
 ## Future Work
 
-- Build analytical queries and reporting views on top of the Gold layer
-- Connect Gold Delta Tables to Power BI or Databricks SQL for visualization
-- Replace full overwrite with incremental load logic in Bronze and Silver
-- Add a data validation layer between Silver and Gold to enforce row counts and null thresholds
-- Add `dwh_load_date` technical column to all Silver and Gold tables for full auditability
+- Add slowly changing dimension (SCD Type 2) handling for product and customer attributes
+- Parameterize the pipeline for multiple environments (dev / staging / prod)
+- Add automated data-quality dashboards and alerting
