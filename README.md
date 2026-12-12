@@ -286,21 +286,42 @@ E-Commerce-Databricks-Project/
             silver_orchestration
             gold_orchestration
             silver_to_gold_validation
+        BI/
+            powerbi_databricks_queries.pq
     tests/
         test_notebooks.py
-    docs/
+        test_bi_assets.py
+    Docs/
         Data_model.jpg
-        Date_Lineage_Diagram.jpg
+        Data_Lineage_Diagram.jpg
         Data_Integration.jpg
-        ETL_Pipeline_DAG.png
+        ETL_Pipeline_DAG.jpeg
         Naming_Conventions.md
+        PowerBI_Setup.md
+        ecommerce_dashboard.lvdash.json
+        dashboard_chart_data_verified.jpg
 ```
 
 ---
 
 ## Analytics and Visualization
 
-The Gold tables and reporting views are stored in Unity Catalog and can be consumed directly by Databricks SQL or Power BI.
+The Gold tables and reporting views are stored in Unity Catalog and can be consumed directly by Databricks SQL, the Databricks AI/BI dashboard or Power BI.
+
+### Databricks AI/BI Dashboard
+1. Open **Dashboards** in the workspace and select **E-Commerce Lakehouse Dashboard**.
+2. The dashboard is built on the three Gold views:
+
+| Widget | Dataset | Gold view |
+|---|---|---|
+| Monthly Revenue (line) | `monthly_sales_trend` | `vw_monthly_sales_trend` |
+| Monthly Orders (bar) | `monthly_sales_trend` | `vw_monthly_sales_trend` |
+| Revenue by Country (bar) | `revenue_by_country` | `vw_revenue_by_country` |
+| Revenue by Category (bar) | `category_product_performance` | `vw_category_product_performance` |
+| Top Categories and Products (table) | `category_product_performance` | `vw_category_product_performance` |
+
+3. The dashboard definition is committed as [`Docs/ecommerce_dashboard.lvdash.json`](./Docs/ecommerce_dashboard.lvdash.json). Re-create the dashboard from it with **Dashboards -> Create -> Import dashboard**, then publish it against a SQL warehouse that can read the catalog.
+4. [`Docs/dashboard_chart_data_verified.jpg`](./Docs/dashboard_chart_data_verified.jpg) shows the published dashboard: hovering the line chart opens a tooltip with the revenue for that month (and applies a cross-filter), and the table lists the top products from the Gold view.
 
 ### Databricks SQL
 1. Open **SQL Editor** in the workspace.
@@ -308,14 +329,15 @@ The Gold tables and reporting views are stored in Unity Catalog and can be consu
    ```sql
    SELECT * FROM `e-commerce-databricks-project`.gold_layer.vw_monthly_sales_trend;
    ```
-3. Build dashboards on the Gold tables or views and schedule refreshes.
+3. Build additional dashboards on the Gold tables or views and schedule refreshes.
 
 ### Power BI
-1. In Power BI Desktop choose **Get Data -> Azure Databricks**.
-2. Enter the workspace **Server Hostname** and the **HTTP Path** of a SQL warehouse (found under *SQL Warehouses -> Connection details*).
-3. Authenticate with a **Personal Access Token** (or Azure AD).
+1. In Power BI Desktop choose **Get Data -> Databricks**.
+2. Enter the workspace **Server Hostname** and the **HTTP Path** of the SQL warehouse (found under *SQL Warehouses -> Connection details*).
+3. Authenticate with a **Personal Access Token** or OAuth. Never commit the token.
 4. Select the `e-commerce-databricks-project` catalog and load `gold_layer.Dim_customers`, `gold_layer.Dim_products`, `gold_layer.gold_sales` and the `vw_*` reporting views.
-5. Model the relationships on `customer_key` and `product_key`, then publish the report.
+5. Or paste the ready-made Power Query queries from [`Scripts/BI/powerbi_databricks_queries.pq`](./Scripts/BI/powerbi_databricks_queries.pq) into **Transform Data -> Advanced Editor**.
+6. Model the relationships on `customer_key` and `product_key`, add the DAX measures from [`Docs/PowerBI_Setup.md`](./Docs/PowerBI_Setup.md), then publish the report.
 
 ---
 
@@ -325,7 +347,9 @@ The Gold tables and reporting views are stored in Unity Catalog and can be consu
 - **Auditability** — `dwh_load_date` is added to every Silver and Gold table.
 - **Validation gate** — `silver_to_gold_validation` checks row counts and null thresholds before Gold runs and fails the job on breach.
 - **Reporting views** — monthly sales trend, revenue by country and category/product performance views on the Gold star schema.
-- **Tests** — `tests/test_notebooks.py` validates notebook JSON, audit columns, MERGE logic and the validation checks.
+- **AI/BI dashboard** — a published Databricks dashboard with five data widgets over the three Gold reporting views; its definition ships in `Docs/ecommerce_dashboard.lvdash.json`.
+- **Power BI assets** — Databricks Power Query queries for the three views plus connection steps and DAX measures, so the report can be rebuilt without embedding credentials.
+- **Tests** — `tests/test_notebooks.py` validates notebook JSON, audit columns, MERGE logic and the validation checks; `tests/test_bi_assets.py` validates the dashboard definition and the BI files.
 
 ---
 
