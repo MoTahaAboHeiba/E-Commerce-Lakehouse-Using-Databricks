@@ -100,6 +100,48 @@ class IncrementalLoadTests(unittest.TestCase):
                 self.assertIn("BUSINESS_KEYS", text)
 
 
+class TableReferenceTests(unittest.TestCase):
+    def test_gold_reads_the_tables_silver_writes(self):
+        paths = notebook_paths("Scripts/Gold Layer/*.ipynb")
+        for path in paths:
+            if "Analytical_Views" in path:
+                continue
+            with self.subTest(path=path):
+                text = notebook_text(load_notebook(path))
+                for stale in (
+                    "crm_customer_info",
+                    "crm_product_info",
+                    "crm_sales_details",
+                    "erp_customer_location",
+                ):
+                    self.assertNotIn(stale, text)
+        fact = notebook_text(load_notebook(
+            os.path.join(REPO_ROOT, "Scripts", "Gold Layer",
+                         "Gold_Fact_Sales.ipynb")
+        ))
+        self.assertIn("silver_layer.Sales_Details", fact)
+        self.assertIn("sales.customer_id = customer.customer_id", fact)
+
+    def test_fact_sales_uses_one_product_version_per_number(self):
+        fact = notebook_text(load_notebook(
+            os.path.join(REPO_ROOT, "Scripts", "Gold Layer",
+                         "Gold_Fact_Sales.ipynb")
+        ))
+        self.assertIn("partition by product_number", fact)
+        self.assertIn("_version_rank = 1", fact)
+
+    def test_orchestration_resolves_project_root_without_hard_coded_user(self):
+        for name in ("silver_orchestration.ipynb", "gold_orchestration.ipynb"):
+            with self.subTest(name=name):
+                text = notebook_text(load_notebook(
+                    os.path.join(REPO_ROOT, "Scripts", "Orchestration", name)
+                ))
+                self.assertIn("project_root", text)
+                self.assertIn("PROJECT_ROOT", text)
+                self.assertNotIn("mohamed-aboheiba", text)
+                self.assertNotIn("/Users/", text)
+
+
 class ValidationLayerTests(unittest.TestCase):
     def setUp(self):
         path = os.path.join(
