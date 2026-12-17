@@ -1,0 +1,545 @@
+{
+  "datasets": [
+    {
+      "name": "monthly_sales_trend",
+      "displayName": "Monthly Sales Trend",
+      "queryLines": [
+        "SELECT sales_month, total_sales, total_quantity, order_count FROM `e-commerce-databricks-project`.`gold_layer`.`vw_monthly_sales_trend` ORDER BY sales_month"
+      ]
+    },
+    {
+      "name": "revenue_by_country",
+      "displayName": "Revenue by Country",
+      "queryLines": [
+        "SELECT country, total_revenue, total_quantity, order_count FROM `e-commerce-databricks-project`.`gold_layer`.`vw_revenue_by_country` ORDER BY total_revenue DESC"
+      ]
+    },
+    {
+      "name": "category_product_performance",
+      "displayName": "Category and Product Performance",
+      "queryLines": [
+        "SELECT category, subcategory, product_name, total_revenue, units_sold, order_count FROM `e-commerce-databricks-project`.`gold_layer`.`vw_category_product_performance` ORDER BY total_revenue DESC LIMIT 25"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          },
+          "widget": {
+            "name": "title",
+            "textbox_spec": "# E-Commerce Lakehouse\nGold layer reporting built on Databricks SQL serverless."
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 4
+          },
+          "widget": {
+            "name": "monthly_revenue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly_sales_trend",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`sales_month`",
+                      "name": "sales_month"
+                    },
+                    {
+                      "expression": "SUM(`total_sales`)",
+                      "name": "total_sales"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "sales_month",
+                  "displayName": "Month",
+                  "axis": {
+                    "title": "Month"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "total_sales",
+                  "displayName": "Revenue (USD)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Revenue (USD)"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly Revenue"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D",
+                  "#FFAB00",
+                  "#00A972",
+                  "#FF3621",
+                  "#8BCAE7"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 4
+          },
+          "widget": {
+            "name": "monthly_orders",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "monthly_sales_trend",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`sales_month`",
+                      "name": "sales_month"
+                    },
+                    {
+                      "expression": "SUM(`order_count`)",
+                      "name": "order_count"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sales_month",
+                  "displayName": "Month",
+                  "axis": {
+                    "title": "Month"
+                  },
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "order_count",
+                  "displayName": "Orders",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Orders"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Monthly Orders"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D",
+                  "#FFAB00",
+                  "#00A972",
+                  "#FF3621",
+                  "#8BCAE7"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 5
+          },
+          "widget": {
+            "name": "revenue_by_country",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "revenue_by_country",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`country`",
+                      "name": "country"
+                    },
+                    {
+                      "expression": "SUM(`total_revenue`)",
+                      "name": "total_revenue"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "country",
+                  "displayName": "Country",
+                  "axis": {
+                    "title": "Country"
+                  }
+                },
+                "y": {
+                  "fieldName": "total_revenue",
+                  "displayName": "Revenue (USD)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Revenue (USD)"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Revenue by Country"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D",
+                  "#FFAB00",
+                  "#00A972",
+                  "#FF3621",
+                  "#8BCAE7"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 3,
+            "y": 9,
+            "width": 3,
+            "height": 5
+          },
+          "widget": {
+            "name": "revenue_by_category",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "category_product_performance",
+                  "disaggregated": false,
+                  "fields": [
+                    {
+                      "expression": "`category`",
+                      "name": "category"
+                    },
+                    {
+                      "expression": "SUM(`total_revenue`)",
+                      "name": "total_revenue"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "category",
+                  "displayName": "Category",
+                  "axis": {
+                    "title": "Category"
+                  }
+                },
+                "y": {
+                  "fieldName": "total_revenue",
+                  "displayName": "Revenue (USD)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "axis": {
+                    "title": "Revenue (USD)"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Revenue by Category"
+              },
+              "mark": {
+                "colors": [
+                  "#077A9D",
+                  "#FFAB00",
+                  "#00A972",
+                  "#FF3621",
+                  "#8BCAE7"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "position": {
+            "x": 0,
+            "y": 14,
+            "width": 6,
+            "height": 7
+          },
+          "widget": {
+            "name": "top_products_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "category_product_performance",
+                  "disaggregated": true,
+                  "fields": [
+                    {
+                      "expression": "`category`",
+                      "name": "category"
+                    },
+                    {
+                      "expression": "`subcategory`",
+                      "name": "subcategory"
+                    },
+                    {
+                      "expression": "`product_name`",
+                      "name": "product_name"
+                    },
+                    {
+                      "expression": "`total_revenue`",
+                      "name": "total_revenue"
+                    },
+                    {
+                      "expression": "`units_sold`",
+                      "name": "units_sold"
+                    },
+                    {
+                      "expression": "`order_count`",
+                      "name": "order_count"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "category",
+                    "displayName": "Category",
+                    "title": "Category",
+                    "type": "string",
+                    "displayAs": "string",
+                    "alignContent": "left",
+                    "visible": true,
+                    "order": 100000,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}"
+                  },
+                  {
+                    "fieldName": "subcategory",
+                    "displayName": "Subcategory",
+                    "title": "Subcategory",
+                    "type": "string",
+                    "displayAs": "string",
+                    "alignContent": "left",
+                    "visible": true,
+                    "order": 100001,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}"
+                  },
+                  {
+                    "fieldName": "product_name",
+                    "displayName": "Product",
+                    "title": "Product",
+                    "type": "string",
+                    "displayAs": "string",
+                    "alignContent": "left",
+                    "visible": true,
+                    "order": 100002,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}"
+                  },
+                  {
+                    "fieldName": "total_revenue",
+                    "displayName": "Revenue",
+                    "title": "Revenue",
+                    "type": "float",
+                    "displayAs": "number",
+                    "alignContent": "right",
+                    "visible": true,
+                    "order": 100003,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "numberFormat": "#,##0"
+                  },
+                  {
+                    "fieldName": "units_sold",
+                    "displayName": "Units Sold",
+                    "title": "Units Sold",
+                    "type": "integer",
+                    "displayAs": "number",
+                    "alignContent": "right",
+                    "visible": true,
+                    "order": 100004,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "numberFormat": "#,##0"
+                  },
+                  {
+                    "fieldName": "order_count",
+                    "displayName": "Orders",
+                    "title": "Orders",
+                    "type": "integer",
+                    "displayAs": "number",
+                    "alignContent": "right",
+                    "visible": true,
+                    "order": 100005,
+                    "allowHTML": false,
+                    "allowSearch": false,
+                    "highlightLinks": false,
+                    "preserveWhitespace": false,
+                    "useMonospaceFont": false,
+                    "booleanValues": [
+                      "false",
+                      "true"
+                    ],
+                    "imageHeight": "",
+                    "imageTitleTemplate": "{{ @ }}",
+                    "imageUrlTemplate": "{{ @ }}",
+                    "imageWidth": "",
+                    "linkOpenInNewTab": true,
+                    "linkTextTemplate": "{{ @ }}",
+                    "linkTitleTemplate": "{{ @ }}",
+                    "linkUrlTemplate": "{{ @ }}",
+                    "numberFormat": "#,##0"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top Categories and Products"
+              },
+              "condensed": true,
+              "withRowNumber": true,
+              "itemsPerPage": 15,
+              "paginationSize": 15,
+              "allowHTMLByDefault": false,
+              "invisibleColumns": []
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
